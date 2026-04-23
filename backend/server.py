@@ -362,10 +362,14 @@ async def login(req: LoginRequest, response: Response, request: Request):
     attempt = await db.login_attempts.find_one({"identifier": identifier})
     if attempt and attempt.get("count", 0) >= 5:
         lockout_until = attempt.get("locked_until")
-        if lockout_until and lockout_until > datetime.now(timezone.utc):
-            raise HTTPException(status_code=429, detail="Çok fazla başarısız deneme. 15 dakika sonra tekrar deneyin.")
-        else:
-            await db.login_attempts.delete_one({"identifier": identifier})
+        if lockout_until:
+            if isinstance(lockout_until, str):
+                lockout_until = datetime.fromisoformat(lockout_until)
+            if lockout_until.tzinfo is None:
+                lockout_until = lockout_until.replace(tzinfo=timezone.utc)
+            if lockout_until > datetime.now(timezone.utc):
+                raise HTTPException(status_code=429, detail="Çok fazla başarısız deneme. 15 dakika sonra tekrar deneyin.")
+        await db.login_attempts.delete_one({"identifier": identifier})
 
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(req.password, user["password_hash"]):

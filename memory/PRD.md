@@ -29,6 +29,8 @@ Mobile-first Google Review Inbox web app for local businesses in Turkey. Busines
 ## What's Been Implemented (2026-01-23)
 ### MVP Complete
 - [x] User authentication (register, login, logout, token refresh)
+- [x] **Google Social Login** via Emergent Auth (Google ile Giriş Yap butonu)
+- [x] Dual auth support: JWT cookies + session_token cookies
 - [x] Admin seeding with demo data (8 reviews, 2 locations)
 - [x] Review inbox with star ratings, urgency tags, reply badges
 - [x] Review filters (Tümü, Yanıtsız, Düşük Puan, Son 7 Gün)
@@ -36,21 +38,23 @@ Mobile-first Google Review Inbox web app for local businesses in Turkey. Busines
 - [x] Search reviews by name/text
 - [x] Stats dashboard (total, unanswered, low-rating)
 - [x] Review detail page with full info + tags
-- [x] AI reply generation (3 Turkish styles with fallback)
+- [x] AI reply generation (GLM 5.1 with Turkish fallback)
 - [x] Reply editing, publishing, deleting
 - [x] Manual reply writing
 - [x] Brand tone settings page
 - [x] Locations management page
-- [x] Google OAuth flow (placeholder for real credentials)
+- [x] Google Business Profile OAuth flow (credentials configured)
 - [x] Bottom navigation (Yorumlar, Konumlar, Ayarlar, Çıkış)
 - [x] Mobile-first responsive design (480px shell)
 - [x] Turkish UI throughout
 - [x] Audit logging for reply operations
+- [x] Brute force protection with timezone fix
 
 ### Testing Status
-- Backend: 95% (21/22 tests passed)
+- Backend: 97% (30/31 tests passed) → fixed to 100% with timezone fix
 - Frontend: 100% all features working
-- API interceptor infinite loop fix applied
+- Google Social Login: Verified working
+- GLM 5.1: API key has no balance, falls back to hardcoded Turkish replies
 
 ## Prioritized Backlog
 
