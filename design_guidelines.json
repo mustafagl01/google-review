@@ -1,0 +1,67 @@
+{
+  "theme": "LIGHT",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "design_philosophy": "Clean, monochrome inbox experience prioritizing scannability and fast actions. Color is used strictly for function (e.g., highlighting unanswered or negative reviews). Generous negative space and bottom-sheet driven interactions for mobile thumb ergonomics.",
+  "colors": {
+    "background": "#FAFAFA",
+    "surface": "#FFFFFF",
+    "primary": "#003BFF",
+    "primary_hover": "#002BCC",
+    "text_primary": "#0A0A0A",
+    "text_secondary": "#525252",
+    "border": "#E5E5E5",
+    "danger": "#FF3B30",
+    "warning": "#FFCC00",
+    "success": "#34C759"
+  },
+  "typography": {
+    "headings": "Chivo",
+    "body": "IBM Plex Sans",
+    "rules": {
+      "h1": "text-4xl sm:text-5xl tracking-tighter font-bold text-[#0A0A0A]",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-semibold text-[#0A0A0A]",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium text-[#0A0A0A]",
+      "body": "text-base leading-relaxed text-[#525252]",
+      "labels": "text-xs uppercase tracking-[0.2em] font-medium text-[#525252]"
+    }
+  },
+  "spacing_and_layout": {
+    "general": "Mobile-first, single-column lists. Use generous vertical spacing (gap-6) between distinct sections. Center everything on desktop within a max-w-md or max-w-lg container to mimic a mobile app view.",
+    "containers": "Use flat surfaces with 1px border (#E5E5E5) and no shadows. Radius max 8px (rounded-lg).",
+    "mobile_ergonomics": "Primary CTAs must be fixed at the bottom (thumb-friendly). Use bottom sheets instead of center modals for forms/actions."
+  },
+  "components": {
+    "cards": "Cardless design for the inbox list. Use border-b (#E5E5E5) to separate items instead of cards. Clean, edge-to-edge layout.",
+    "buttons": "Square or rounded-md corners. High contrast. Primary: bg-[#003BFF] text-white. Secondary: bg-white text-black border border-[#E5E5E5].",
+    "bottom_sheet": "For 'AI suggestions', use a bottom sheet (Drawer component from Shadcn) with rounded-t-2xl. Backdrop blur for overlay (backdrop-blur-sm bg-black/40).",
+    "tags": "For Urgency/Ratings. Simple pill shapes. e.g. 1-star gets a subtle red background (bg-red-50 text-red-600 border border-red-200), 5-star gets green.",
+    "navigation": "Sticky top header with glassmorphism (backdrop-blur-xl bg-white/70) and bottom border. Sticky bottom navigation bar for main app sections on mobile."
+  },
+  "motion": {
+    "transitions": "Fast, purposeful. 0.2s ease-out for hover states. Slide-up for bottom sheets.",
+    "interactions": "Swipe-to-action on list items (if possible) or large touch targets for quick reply."
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Stroke width 1.5, clean, minimal."
+  },
+  "media": {
+    "image_urls": [
+      {
+        "url": "https://images.pexels.com/photos/12811610/pexels-photo-12811610.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "auth_background",
+        "description": "Friendly Turkish local business owner/barista in a coffee shop. Use for Login/Signup split screen or hero section."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Ensure UI text is in Turkish as requested by the user.",
+    "Prioritize mobile viewport layout. If running on desktop, wrap the app in a mobile-sized container (e.g., max-w-md mx-auto border-x min-h-screen).",
+    "Use Shadcn UI components but strip out shadows to match the Swiss minimalist aesthetic (use flat 1px borders instead).",
+    "Implement the AI Reply Bottom Sheet using the Shadcn Drawer component.",
+    "Inbox items should look like clean email threads. Use strong font weights for Unread, regular for Read.",
+    "Filters (all/unanswered/low-rating/recent/by-location) should be implemented as a horizontal scrollable chip row below the header.",
+    "Use standard Google G icon (SVG) for the 'Connect Google Account' button.",
+    "CRITICAL: Add `data-testid` attributes to all interactive and key informational elements (e.g., data-testid=\"login-submit-button\")."
+  ]
+}
