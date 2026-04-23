@@ -69,6 +69,30 @@ def create_refresh_token(user_id: str) -> str:
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
 
 async def get_current_user(request: Request) -> dict:
+    # Check session_token (Google Auth) first
+    session_token = request.cookies.get("session_token")
+    if not session_token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            session_token = auth_header[7:]
+
+    # Try session_token auth (Emergent Google Auth)
+    if session_token:
+        session = await db.user_sessions.find_one({"session_token": session_token})
+        if session:
+            expires_at = session.get("expires_at")
+            if isinstance(expires_at, str):
+                expires_at = datetime.fromisoformat(expires_at)
+            if expires_at and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at and expires_at > datetime.now(timezone.utc):
+                user = await db.users.find_one({"user_id": session["user_id"]})
+                if user:
+                    user["_id"] = user.get("user_id", str(user["_id"]))
+                    user.pop("password_hash", None)
+                    return user
+
+    # Try JWT access_token auth
     token = request.cookies.get("access_token")
     if not token:
         auth_header = request.headers.get("Authorization", "")
@@ -127,6 +151,8 @@ async def startup():
     await db.reviews.create_index([("user_id", 1), ("location_id", 1)])
     await db.reviews.create_index("google_review_name", unique=True, sparse=True)
     await db.device_tokens.create_index([("user_id", 1), ("push_token", 1)])
+    await db.user_sessions.create_index("session_token")
+    await db.user_sessions.create_index("user_id")
     await seed_admin()
     await seed_demo_data()
 
@@ -362,9 +388,14 @@ async def login(req: LoginRequest, response: Response, request: Request):
     }
 
 @app.post("/api/auth/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response):
+    # Clear session_token if present
+    session_token = request.cookies.get("session_token")
+    if session_token:
+        await db.user_sessions.delete_many({"session_token": session_token})
     response.delete_cookie("access_token", path="/")
     response.delete_cookie("refresh_token", path="/")
+    response.delete_cookie("session_token", path="/")
     return {"message": "Çıkış yapıldı"}
 
 @app.get("/api/auth/me")
@@ -391,7 +422,78 @@ async def refresh_token(request: Request, response: Response):
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Geçersiz refresh token")
 
-# ─── Google OAuth ───
+# ─── Emergent Google Auth ───
+import uuid
+
+class GoogleSessionRequest(BaseModel):
+    session_id: str
+
+@app.post("/api/auth/google/session")
+async def google_auth_session(req: GoogleSessionRequest, response: Response):
+    """Exchange Emergent Auth session_id for user session."""
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as hc:
+            resp = await hc.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": req.session_id}
+            )
+        if resp.status_code != 200:
+            raise HTTPException(status_code=401, detail="Google oturum doğrulanamadı")
+        data = resp.json()
+        email = data.get("email", "").lower().strip()
+        name = data.get("name", "")
+        picture = data.get("picture", "")
+        session_token = data.get("session_token", "")
+        if not email or not session_token:
+            raise HTTPException(status_code=400, detail="Geçersiz oturum verisi")
+        # Find or create user
+        existing = await db.users.find_one({"email": email})
+        if existing:
+            user_id = existing.get("user_id") or str(existing["_id"])
+            # Update user info
+            await db.users.update_one(
+                {"email": email},
+                {"$set": {
+                    "full_name": name or existing.get("full_name", ""),
+                    "picture": picture,
+                    "updated_at": datetime.now(timezone.utc)
+                }}
+            )
+            if not existing.get("user_id"):
+                await db.users.update_one({"email": email}, {"$set": {"user_id": user_id}})
+        else:
+            user_id = f"user_{uuid.uuid4().hex[:12]}"
+            await db.users.insert_one({
+                "user_id": user_id,
+                "email": email,
+                "full_name": name,
+                "picture": picture,
+                "role": "user",
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc)
+            })
+        # Store session
+        await db.user_sessions.delete_many({"user_id": user_id})
+        await db.user_sessions.insert_one({
+            "user_id": user_id,
+            "session_token": session_token,
+            "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+            "created_at": datetime.now(timezone.utc)
+        })
+        # Set cookie
+        response.set_cookie(
+            key="session_token", value=session_token,
+            httponly=True, secure=True, samesite="none",
+            max_age=604800, path="/"
+        )
+        user_data = await db.users.find_one({"email": email}, {"_id": 0, "password_hash": 0})
+        return user_data or {"user_id": user_id, "email": email, "full_name": name, "role": "user"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Google oturum hatası: {str(e)}")
+
+# ─── Google Business Profile OAuth ───
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "")
@@ -607,7 +709,7 @@ Kurallar:
         try:
             async with httpx.AsyncClient(timeout=30.0) as hc:
                 resp = await hc.post(glm_api_url, json={
-                    "model": "glm-4",
+                    "model": "glm-5.1",
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.7,
                 }, headers={"Authorization": f"Bearer {glm_api_key}", "Content-Type": "application/json"})
@@ -665,7 +767,7 @@ Kurallar:
             "review_id": review_id,
             "style": suggestion["style"],
             "prompt_version": "v1",
-            "model_name": "glm-4" if (glm_api_key and glm_api_key != "placeholder_glm_key") else "fallback",
+            "model_name": "glm-5.1" if (glm_api_key and glm_api_key != "placeholder_glm_key") else "fallback",
             "generated_text": suggestion["text"],
             "sentiment": ai_result.get("sentiment", "neutral"),
             "urgency": ai_result.get("urgency", "medium"),
@@ -675,7 +777,7 @@ Kurallar:
 
     await db.reply_audit_logs.insert_one({
         "review_id": review_id, "user_id": user["_id"],
-        "action_type": "ai_generated", "source": "glm-4",
+        "action_type": "ai_generated", "source": "glm-5.1",
         "previous_text": None, "new_text": json.dumps(ai_result.get("suggestions", []), ensure_ascii=False),
         "created_at": datetime.now(timezone.utc)
     })

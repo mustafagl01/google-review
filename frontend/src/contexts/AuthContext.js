@@ -19,6 +19,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    // CRITICAL: If returning from OAuth callback, skip the /me check.
+    // AuthCallback will exchange the session_id and establish the session first.
+    if (window.location.hash?.includes('session_id=')) {
+      setLoading(false);
+      return;
+    }
     checkAuth();
     const handleLogout = () => { setUser(false); setLoading(false); };
     window.addEventListener('auth:logout', handleLogout);
@@ -37,13 +43,15 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const setUserData = (data) => setUser(data);
+
   const logout = async () => {
     try { await api.post('/auth/logout'); } catch {}
     setUser(false);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, checkAuth }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, checkAuth, setUserData }}>
       {children}
     </AuthContext.Provider>
   );
