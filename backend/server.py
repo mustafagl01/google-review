@@ -436,13 +436,15 @@ class GoogleSessionRequest(BaseModel):
 async def google_auth_session(req: GoogleSessionRequest, response: Response):
     """Exchange Emergent Auth session_id for user session."""
     try:
+        print(f"[GOOGLE AUTH] Received session_id: {req.session_id[:20]}...")
         async with httpx.AsyncClient(timeout=15.0) as hc:
             resp = await hc.get(
                 "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
                 headers={"X-Session-ID": req.session_id}
             )
+        print(f"[GOOGLE AUTH] Emergent Auth response: status={resp.status_code}, body={resp.text[:300]}")
         if resp.status_code != 200:
-            raise HTTPException(status_code=401, detail="Google oturum doğrulanamadı")
+            raise HTTPException(status_code=401, detail=f"Google oturum doğrulanamadı: {resp.text[:200]}")
         data = resp.json()
         email = data.get("email", "").lower().strip()
         name = data.get("name", "")

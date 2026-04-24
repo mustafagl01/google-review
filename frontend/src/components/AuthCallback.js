@@ -15,18 +15,23 @@ export default function AuthCallback() {
     const processSession = async () => {
       try {
         const hash = window.location.hash;
+        console.log('[AuthCallback] Hash:', hash);
         const sessionId = new URLSearchParams(hash.substring(1)).get('session_id');
+        console.log('[AuthCallback] Session ID:', sessionId ? sessionId.substring(0, 20) + '...' : 'null');
         if (!sessionId) {
+          console.log('[AuthCallback] No session_id found, redirecting to login');
           navigate('/login', { replace: true });
           return;
         }
+        console.log('[AuthCallback] Exchanging session_id...');
         const { data } = await api.post('/auth/google/session', { session_id: sessionId });
+        console.log('[AuthCallback] Session exchange success:', data?.email);
         setUserData(data);
         // Clear hash and navigate to home
         window.history.replaceState(null, '', '/');
         navigate('/', { replace: true, state: { user: data } });
       } catch (err) {
-        console.error('Google auth error:', err);
+        console.error('[AuthCallback] Error:', err?.response?.status, err?.response?.data);
         navigate('/login', { replace: true });
       }
     };
